@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Name Roulette</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            overflow: hidden;
+        }
+        canvas {
+            transform: rotate(0deg);
+            transition: transform 5s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+        .pointer {
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 30px solid #ef4444; /* red-500 */
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 4px solid #facc15;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .tab-button.active {
+            background-color: #a855f7; /* purple-500 */
+            color: white;
+        }
+        .tab-button.classroom2.active {
+            background-color: #2563eb; /* blue-600 */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex flex-col items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-screen-2xl mx-auto flex flex-col lg:flex-row items-center lg:items-start justify-center gap-12">
+
+        <!-- Left Column: Controls and Lists -->
+        <div class="w-full lg:w-1/3 space-y-6">
+            <h1 class="text-5xl font-bold text-center text-amber-400">Name Roulette</h1>
+            
+            <!-- Classroom Tabs -->
+            <div class="flex bg-gray-800 rounded-lg p-1">
+                <button id="tabClassroom1" class="tab-button classroom1 w-1/2 p-2 rounded-md font-semibold transition-colors duration-300" title="Double-click to edit name">Classroom 1</button>
+                <button id="tabClassroom2" class="tab-button classroom2 w-1/2 p-2 rounded-md font-semibold transition-colors duration-300" title="Double-click to edit name">Classroom 2</button>
+            </div>
+
+            <!-- Controls -->
+            <div class="bg-gray-800 p-6 rounded-2xl shadow-lg">
+                <button id="spinButton" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-4 px-6 rounded-xl text-2xl transition-all duration-300 transform hover:scale-105 shadow-lg focus:outline-none focus:ring-4 focus:ring-purple-400 disabled:bg-gray-600 disabled:cursor-not-allowed">
+                    SPIN
+                </button>
+                <button id="resetButton" class="w-full mt-4 bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-lg transition-all duration-300">
+                    Reset All Names
+                </button>
+            </div>
+
+            <!-- Add Participants -->
+            <div class="bg-gray-800 p-6 rounded-2xl shadow-lg space-y-4">
+                <h3 class="font-bold text-lg text-amber-400 text-center">Add Participants</h3>
+                <div>
+                    <label for="nameInput" class="block text-sm font-medium text-gray-300 mb-1">Add a single name:</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="nameInput" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-amber-500 focus:border-amber-500" placeholder="Enter full name">
+                        <button id="addNameButton" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg transition-all">Add</button>
+                    </div>
+                     <p id="addNameError" class="text-red-500 text-sm mt-1 h-4"></p>
+                </div>
+                <div>
+                    <label for="nameListInput" class="block text-sm font-medium text-gray-300 mb-1">Or add a list (one name per line):</label>
+                    <textarea id="nameListInput" rows="4" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-amber-500 focus:border-amber-500" placeholder="John Doe...&#10;Jane Smith..."></textarea>
+                    <button id="addListButton" class="w-full mt-2 bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg transition-all">Add From List</button>
+                    <p id="addListInfo" class="text-green-400 text-sm mt-1 h-4"></p>
+                </div>
+            </div>
+
+             <!-- Gemini AI Features -->
+            <div class="bg-gray-800 p-6 rounded-2xl shadow-lg space-y-4">
+                <h3 class="font-bold text-lg text-amber-400 text-center">✨ AI Team Generator</h3>
+                <div>
+                    <label for="teamCountInput" class="block text-sm font-medium text-gray-300 mb-1">Number of teams:</label>
+                    <div class="flex gap-2">
+                        <input type="number" id="teamCountInput" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-amber-500 focus:border-amber-500" placeholder="e.g., 4" min="2">
+                        <button id="generateTeamsButton" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg transition-all">Generate</button>
+                    </div>
+                    <p id="teamGenError" class="text-red-500 text-sm mt-1 h-4"></p>
+                </div>
+            </div>
+
+            <!-- Participants Lists -->
+            <div class="flex gap-4">
+                 <div class="w-1/2 bg-gray-800 p-4 rounded-2xl shadow-lg">
+                    <h3 class="font-bold text-lg mb-2 text-amber-400 text-center">Remaining (<span id="participantsCount">0</span>)</h3>
+                    <ul id="participantsList" class="text-sm space-y-2 max-h-96 overflow-y-auto pr-2"></ul>
+                </div>
+                <div class="w-1/2 bg-gray-800 p-4 rounded-2xl shadow-lg">
+                    <h3 class="font-bold text-lg mb-2 text-red-400 text-center">Eliminated (<span id="eliminatedCount">0</span>)</h3>
+                    <ul id="eliminatedList" class="text-sm space-y-1 text-gray-500 max-h-96 overflow-y-auto"></ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Roulette Wheel -->
+        <div class="relative flex items-center justify-center w-full max-w-2xl lg:max-w-3xl aspect-square">
+             <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+                <div class="relative">
+                    <div class="pointer"></div>
+                    <canvas id="rouletteCanvas" width="700" height="700"></canvas>
+                </div>
+             </div>
+        </div>
+    </div>
+    
+    <!-- Winner Modal -->
+    <div id="winnerModal" class="hidden fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center p-4 z-50 fade-in">
+        <div class="bg-gray-800 rounded-2xl shadow-xl p-8 max-w-2xl w-full text-center border-2 border-amber-400">
+            <h2 class="text-2xl font-bold text-gray-300">The Winner is...</h2>
+            <p id="winnerModalName" class="text-5xl font-bold text-amber-400 my-4"></p>
+            <div class="bg-gray-900 p-4 rounded-lg my-6 min-h-[100px] flex items-center justify-center">
+                <p id="winnerModalFact" class="text-lg text-gray-200"></p>
+            </div>
+            <div class="flex gap-4">
+                <button id="eliminateWinnerButton" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg transition-all text-xl">Eliminate</button>
+                <button id="spinAgainButton" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-lg transition-all text-xl">Spin Again</button>
+            </div>
+        </div>
+    </div>
+
+
+     <!-- Team Generation Modal -->
+    <div id="teamsModal" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 z-50">
+        <div class="bg-gray-800 rounded-2xl shadow-xl p-8 max-w-2xl w-full max-h-[80vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold text-amber-400">✨ Generated Teams</h2>
+                <button id="closeTeamsModal" class="text-gray-400 hover:text-white">&times;</button>
+            </div>
+            <div id="teamsResult" class="text-white whitespace-pre-wrap"></div>
+        </div>
+    </div>
+
+
+    <script>
+        // --- DOM Elements ---
+        const canvas = document.getElementById('rouletteCanvas');
+        const ctx = canvas.getContext('2d');
+        const spinButton = document.getElementById('spinButton');
+        const resetButton = document.getElementById('resetButton');
+        const participantsList = document.getElementById('participantsList');
+        const eliminatedList = document.getElementById('eliminatedList');
+        const participantsCount = document.getElementById('participantsCount');
+        const eliminatedCount = document.getElementById('eliminatedCount');
+        const nameInput = document.getElementById('nameInput');
+        const addNameButton = document.getElementById('addNameButton');
+        const nameListInput = document.getElementById('nameListInput');
+        const addListButton = document.getElementById('addListButton');
+        const tabClassroom1 = document.getElementById('tabClassroom1');
+        const tabClassroom2 = document.getElementById('tabClassroom2');
+        
+        // Winner Modal Elements
+        const winnerModal = document.getElementById('winnerModal');
+        const winnerModalName = document.getElementById('winnerModalName');
+        const winnerModalFact = document.getElementById('winnerModalFact');
+        const eliminateWinnerButton = document.getElementById('eliminateWinnerButton');
+        const spinAgainButton = document.getElementById('spinAgainButton');
+
+        // --- Gemini AI Elements ---
+        const generateTeamsButton = document.getElementById('generateTeamsButton');
+        const teamCountInput = document.getElementById('teamCountInput');
+        const teamsModal = document.getElementById('teamsModal');
+        const teamsResult = document.getElementById('teamsResult');
+        const closeTeamsModal = document.getElementById('closeTeamsModal');
+        
+        // --- Gemini API Configuration ---
+        const apiKey = ""; // The API key will be automatically provided by the environment.
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+        // --- Application State ---
+        let appState = {};
+        let currentWinner = null;
+        let isSpinning = false;
+        let currentRotation = 0;
+        
+        const colorSchemes = {
+             classroom1: ['#facc15', '#a855f7', '#eab308', '#9333ea', '#d97706', '#7e22ce'], // Yellow & Purple
+             classroom2: ['#22c55e', '#3b82f6', '#16a34a', '#2563eb', '#15803d', '#1d4ed8']  // Green & Blue
+        };
+        
+        const initialNames = {
+            classroom1: [
+                "Aguirre Escarcega Oliver", "Alarcon Soto Florencia", "Avila Almeida Lian Eduardo",
+                "Carbajal Garcia Elena", "Carrasco Muñoz Luna", "Cervantes Flores Monserrat",
+                "De La Fuente Abrego Sebastian", "De Santiago Iker Stephan", "Flores Acosta Elena Isabel",
+                "Gallegos Leo Alejandro", "Garcia Hernandez Lucca Matias", "Juarez Barron Azul Romina",
+                "López Holguín Luisa Fernanda", "Marquez Chacon Sophia", "Molina Aguayo Miguel Angel",
+                "Ortiz Lazos Ximena Alejandra", "Pérez Venegas Adrián Jacobo", "Rubio Sarabia Félix Damián",
+                "Ruvalcaba Casillas Dario", "Sanchez Peña Miguel", "Torres Castro Ian Javier",
+                "Varela Garcia Paula Darlene", "Williams Rosales Maxwell"
+            ],
+            classroom2: [
+                "Acevedo Mondragon", "Castillo Rodrigo", "Diaz Santiago", "Garcia Leonardo",
+                "Gomez Javier", "Hernandez Gael", "Jimenez Emiliano", "Lopez Regina",
+                "Martinez Camila", "Moreno Romina", "Perez Constanza", "Ramirez Valentina",
+                "Sanchez Victoria", "Soto Sofia", "Torres Isabella"
+            ]
+        };
+        
+        const defaultState = {
+            activeClassroom: 'classroom1',
+            classrooms: {
+                classroom1: { name: "Classroom 1", participants: [...initialNames.classroom1], eliminated: [] },
+                classroom2: { name: "Classroom 2", participants: [...initialNames.classroom2], eliminated: [] }
+            }
+        };
+
+        // --- Gemini API Functions ---
+        async function callGemini(prompt, retries = 3, delay = 1000) {
+            const payload = { contents: [{ parts: [{ text: prompt }] }] };
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) throw new Error(`API request failed with status ${response.status}`);
+                    const result = await response.json();
+                    const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (text) return text;
+                    throw new Error("Invalid response structure from API.");
+                } catch (error) {
+                    console.error(`Attempt ${i + 1} failed:`, error);
+                    if (i < retries - 1) {
+                        await new Promise(res => setTimeout(res, delay));
+                        delay *= 2;
+                    } else return "Sorry, I couldn't generate a response right now.";
+                }
+            }
+        }
+
+        async function fetchEnglishFunFact() {
+            const prompt = `Tell me a fun, short, and interesting educational fact related to the English language or English literature. Keep it to one or two sentences.`;
+            winnerModalFact.innerHTML = '<div class="spinner mx-auto"></div>';
+            const fact = await callGemini(prompt);
+            winnerModalFact.innerHTML = fact;
+        }
+
+        async function fetchTeamGeneration() {
+            const teamCount = parseInt(teamCountInput.value, 10);
+            const errorEl = document.getElementById('teamGenError');
+            const participants = appState.classrooms[appState.activeClassroom].participants;
+            
+            if (isNaN(teamCount) || teamCount < 2) {
+                errorEl.textContent = "Please enter a number of 2 or more.";
+                setTimeout(() => errorEl.textContent = '', 3000);
+                return;
+            }
+            if (teamCount > participants.length) {
+                errorEl.textContent = "More teams than participants!";
+                setTimeout(() => errorEl.textContent = '', 3000);
+                return;
+            }
+            errorEl.textContent = '';
+            const prompt = `You are a helpful assistant for organizing groups. Take the following list of participants and divide them into ${teamCount} fair and balanced teams. Present the output as a simple, clean list with team headings (e.g., "Team 1", "Team 2", etc.). Participants: ${participants.join(', ')}.`;
+            teamsResult.innerHTML = '<div class="spinner mx-auto"></div>';
+            teamsModal.classList.remove('hidden');
+            const teams = await callGemini(prompt);
+            teamsResult.textContent = teams;
+        }
+
+        // --- UI & State Functions ---
+        function drawWheel() {
+            const classroom = appState.classrooms[appState.activeClassroom];
+            const participants = classroom.participants;
+            const colors = colorSchemes[appState.activeClassroom];
+            const numSegments = participants.length;
+            const canvasSize = 700;
+            const center = canvasSize / 2;
+            const radius = center - 5; 
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (numSegments === 0) {
+                ctx.fillStyle = '#374151'; 
+                ctx.beginPath(); ctx.arc(center, center, radius, 0, 2 * Math.PI); ctx.fill();
+                ctx.fillStyle = 'white'; ctx.font = 'bold 32px Poppins';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText('No more participants!', center, center);
+                spinButton.disabled = true;
+                return;
+            }
+            spinButton.disabled = false;
+
+            const anglePerSegment = (2 * Math.PI) / numSegments;
+            ctx.font = '18px Poppins';
+            
+            participants.forEach((name, i) => {
+                const startAngle = i * anglePerSegment;
+                const endAngle = startAngle + anglePerSegment;
+                
+                ctx.beginPath(); ctx.moveTo(center, center); ctx.arc(center, center, radius, startAngle, endAngle);
+                ctx.closePath(); ctx.fillStyle = colors[i % colors.length]; ctx.fill();
+                ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 2; ctx.stroke();
+
+                ctx.save(); ctx.translate(center, center);
+                ctx.rotate(startAngle + anglePerSegment / 2);
+                ctx.textAlign = 'right'; ctx.fillStyle = 'white'; ctx.textBaseline = 'middle';
+                const displayName = name.split(' ')[0] + ' ' + (name.split(' ')[1] ? name.split(' ')[1].charAt(0) + '.' : '');
+                ctx.fillText(displayName, radius - 20, 0); ctx.restore();
+            });
+        }
+
+        function updateLists() {
+            const { participants, eliminated } = appState.classrooms[appState.activeClassroom];
+            participantsList.innerHTML = '';
+            participants.sort().forEach(name => {
+                const li = document.createElement('li');
+                li.className = 'flex justify-between items-center bg-gray-700 p-2 rounded';
+                const nameSpan = document.createElement('span');
+                nameSpan.textContent = name;
+                li.appendChild(nameSpan);
+                const eliminateBtn = document.createElement('button');
+                eliminateBtn.textContent = '✖';
+                eliminateBtn.title = `Eliminate ${name}`;
+                eliminateBtn.className = 'eliminate-manual-btn text-red-500 hover:text-red-400 font-bold text-lg leading-none px-2 rounded hover:bg-gray-600';
+                eliminateBtn.dataset.name = name;
+                li.appendChild(eliminateBtn);
+                participantsList.appendChild(li);
+            });
+            participantsCount.textContent = participants.length;
+
+            eliminatedList.innerHTML = '';
+            eliminated.sort().forEach(name => {
+                const li = document.createElement('li');
+                li.textContent = name;
+                li.classList.add('line-through');
+                eliminatedList.appendChild(li);
+            });
+            eliminatedCount.textContent = eliminated.length;
+        }
+
+        function saveData() {
+            localStorage.setItem('rouletteState', JSON.stringify(appState));
+        }
+
+        function loadData() {
+            const savedState = localStorage.getItem('rouletteState');
+            appState = savedState ? JSON.parse(savedState) : JSON.parse(JSON.stringify(defaultState)); // Deep copy
+            switchClassroom(appState.activeClassroom);
+        }
+        
+        function updateUI() {
+            updateTabUI();
+            drawWheel();
+            updateLists();
+        }
+
+        function updateTabUI() {
+            tabClassroom1.textContent = appState.classrooms.classroom1.name;
+            tabClassroom2.textContent = appState.classrooms.classroom2.name;
+
+            if (appState.activeClassroom === 'classroom1') {
+                tabClassroom1.classList.add('active');
+                tabClassroom2.classList.remove('active');
+            } else {
+                tabClassroom2.classList.add('active');
+                tabClassroom1.classList.remove('active');
+            }
+        }
+
+        function switchClassroom(classroomId) {
+            appState.activeClassroom = classroomId;
+            winnerModal.classList.add('hidden');
+            currentWinner = null;
+            updateUI();
+            saveData();
+        }
+
+        function editClassroomName(classroomId) {
+            const classroom = appState.classrooms[classroomId];
+            const newName = prompt(`Enter new name for "${classroom.name}":`, classroom.name);
+            if (newName && newName.trim() !== "") {
+                classroom.name = newName.trim();
+                saveData();
+                updateUI();
+            }
+        }
+
+        function showAddNameError(message) {
+            const errorEl = document.getElementById('addNameError');
+            errorEl.textContent = message;
+            setTimeout(() => { errorEl.textContent = ''; }, 3000);
+        }
+
+        function showAddListInfo(message) {
+            const infoEl = document.getElementById('addListInfo');
+            infoEl.textContent = message;
+            setTimeout(() => { infoEl.textContent = ''; }, 4000);
+        }
+
+        function addSingleName() {
+            const name = nameInput.value.trim();
+            const { participants, eliminated } = appState.classrooms[appState.activeClassroom];
+            if (name && !participants.includes(name) && !eliminated.includes(name)) {
+                participants.push(name);
+                saveData(); updateUI(); nameInput.value = '';
+            } else if (name) {
+                showAddNameError(`"${name}" is already in a list.`);
+            }
+        }
+
+        function addNamesFromList() {
+            const namesText = nameListInput.value.trim();
+            if (!namesText) return;
+            const names = namesText.split('\n');
+            const { participants, eliminated } = appState.classrooms[appState.activeClassroom];
+            let addedCount = 0, duplicateCount = 0;
+            names.forEach(nameStr => {
+                const name = nameStr.trim();
+                if (name && !participants.includes(name) && !eliminated.includes(name)) {
+                    participants.push(name); addedCount++;
+                } else if (name) {
+                    duplicateCount++;
+                }
+            });
+            if (addedCount > 0) { saveData(); updateUI(); }
+            nameListInput.value = '';
+            showAddListInfo(`${addedCount} names added. ${duplicateCount} duplicates ignored.`);
+        }
+
+        function spin() {
+            const participants = appState.classrooms[appState.activeClassroom].participants;
+            if (isSpinning || participants.length === 0) return;
+            isSpinning = true;
+            spinButton.disabled = true;
+            
+            const spinDegrees = Math.random() * 360 + 360 * 5; 
+            currentRotation += spinDegrees;
+            canvas.style.transform = `rotate(${currentRotation}deg)`;
+
+            setTimeout(() => {
+                const finalAngle = currentRotation % 360;
+                const anglePerSegment = 360 / participants.length;
+                const pointerRelativeAngle = (270 - finalAngle + 360) % 360;
+                const winnerIndex = Math.floor(pointerRelativeAngle / anglePerSegment);
+                
+                currentWinner = participants[winnerIndex];
+                
+                winnerModalName.textContent = currentWinner;
+                winnerModal.classList.remove('hidden');
+                fetchEnglishFunFact();
+                isSpinning = false;
+            }, 5000); 
+        }
+        
+        // --- Event Listeners ---
+        eliminateWinnerButton.addEventListener('click', () => {
+            if (!currentWinner) return;
+            const { participants, eliminated } = appState.classrooms[appState.activeClassroom];
+            eliminated.push(currentWinner);
+            appState.classrooms[appState.activeClassroom].participants = participants.filter(p => p !== currentWinner);
+            currentWinner = null;
+            winnerModal.classList.add('hidden');
+            spinButton.disabled = false;
+            saveData(); updateUI();
+        });
+        
+        spinAgainButton.addEventListener('click', () => {
+             currentWinner = null;
+             winnerModal.classList.add('hidden');
+             spinButton.disabled = false;
+        });
+
+        resetButton.addEventListener('click', () => {
+            const classroomName = appState.classrooms[appState.activeClassroom].name;
+            if (confirm(`Are you sure you want to reset all names for "${classroomName}"?`)) {
+                const classroomId = appState.activeClassroom;
+                appState.classrooms[classroomId].participants = [...initialNames[classroomId]];
+                appState.classrooms[classroomId].eliminated = [];
+                saveData(); updateUI();
+            }
+        });
+        
+        participantsList.addEventListener('click', (event) => {
+            if (event.target.classList.contains('eliminate-manual-btn')) {
+                const nameToEliminate = event.target.dataset.name;
+                if(nameToEliminate) {
+                    const { participants, eliminated } = appState.classrooms[appState.activeClassroom];
+                    eliminated.push(nameToEliminate);
+                    appState.classrooms[appState.activeClassroom].participants = participants.filter(p => p !== nameToEliminate);
+                    saveData(); updateUI();
+                }
+            }
+        });
+
+        addNameButton.addEventListener('click', addSingleName);
+        nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSingleName(); }});
+        addListButton.addEventListener('click', addNamesFromList);
+        spinButton.addEventListener('click', spin);
+        
+        // Tab listeners
+        tabClassroom1.addEventListener('click', () => switchClassroom('classroom1'));
+        tabClassroom2.addEventListener('click', () => switchClassroom('classroom2'));
+        tabClassroom1.addEventListener('dblclick', () => editClassroomName('classroom1'));
+        tabClassroom2.addEventListener('dblclick', () => editClassroomName('classroom2'));
+
+        // Gemini AI Event Listeners
+        generateTeamsButton.addEventListener('click', fetchTeamGeneration);
+        closeTeamsModal.addEventListener('click', () => teamsModal.classList.add('hidden'));
+
+        // Initial load
+        window.onload = loadData;
+
+    </script>
+</body>
+</html>
+
+
+
