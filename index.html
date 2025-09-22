@@ -98,16 +98,13 @@
                 </div>
             </div>
 
-             <!-- Gemini AI Features -->
-            <div class="bg-gray-800 p-6 rounded-2xl shadow-lg space-y-4">
-                <h3 class="font-bold text-lg text-amber-400 text-center">✨ AI Team Generator</h3>
-                <div>
-                    <label for="teamCountInput" class="block text-sm font-medium text-gray-300 mb-1">Number of teams:</label>
-                    <div class="flex gap-2">
-                        <input type="number" id="teamCountInput" class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:ring-amber-500 focus:border-amber-500" placeholder="e.g., 4" min="2">
-                        <button id="generateTeamsButton" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg transition-all">Generate</button>
-                    </div>
-                    <p id="teamGenError" class="text-red-500 text-sm mt-1 h-4"></p>
+            <!-- Winner Display -->
+            <div id="winnerDisplay" class="hidden bg-gray-900 p-6 rounded-2xl shadow-lg text-center border-2 border-amber-400 fade-in">
+                <h2 class="text-xl font-semibold mb-4">The Winner is...</h2>
+                <p id="winnerName" class="text-3xl font-bold text-amber-400"></p>
+                <div class="mt-4 flex gap-4">
+                    <button id="eliminateButton" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-all">Eliminate</button>
+                    <button id="keepButton" class="w-full bg-gray-700 hover:bg-gray-600 font-bold py-2 px-4 rounded-lg transition-all">Keep</button>
                 </div>
             </div>
 
@@ -134,34 +131,6 @@
              </div>
         </div>
     </div>
-    
-    <!-- Winner Modal -->
-    <div id="winnerModal" class="hidden fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center p-4 z-50 fade-in">
-        <div class="bg-gray-800 rounded-2xl shadow-xl p-8 max-w-2xl w-full text-center border-2 border-amber-400">
-            <h2 class="text-2xl font-bold text-gray-300">The Winner is...</h2>
-            <p id="winnerModalName" class="text-5xl font-bold text-amber-400 my-4"></p>
-            <div class="bg-gray-900 p-4 rounded-lg my-6 min-h-[100px] flex items-center justify-center">
-                <p id="winnerModalFact" class="text-lg text-gray-200"></p>
-            </div>
-            <div class="flex gap-4">
-                <button id="eliminateWinnerButton" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg transition-all text-xl">Eliminate</button>
-                <button id="spinAgainButton" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-lg transition-all text-xl">Spin Again</button>
-            </div>
-        </div>
-    </div>
-
-
-     <!-- Team Generation Modal -->
-    <div id="teamsModal" class="hidden fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 z-50">
-        <div class="bg-gray-800 rounded-2xl shadow-xl p-8 max-w-2xl w-full max-h-[80vh] overflow-y-auto">
-            <div class="flex justify-between items-center mb-4">
-                <h2 class="text-2xl font-bold text-amber-400">✨ Generated Teams</h2>
-                <button id="closeTeamsModal" class="text-gray-400 hover:text-white">&times;</button>
-            </div>
-            <div id="teamsResult" class="text-white whitespace-pre-wrap"></div>
-        </div>
-    </div>
-
 
     <script>
         // --- DOM Elements ---
@@ -179,24 +148,10 @@
         const addListButton = document.getElementById('addListButton');
         const tabClassroom1 = document.getElementById('tabClassroom1');
         const tabClassroom2 = document.getElementById('tabClassroom2');
-        
-        // Winner Modal Elements
-        const winnerModal = document.getElementById('winnerModal');
-        const winnerModalName = document.getElementById('winnerModalName');
-        const winnerModalFact = document.getElementById('winnerModalFact');
-        const eliminateWinnerButton = document.getElementById('eliminateWinnerButton');
-        const spinAgainButton = document.getElementById('spinAgainButton');
-
-        // --- Gemini AI Elements ---
-        const generateTeamsButton = document.getElementById('generateTeamsButton');
-        const teamCountInput = document.getElementById('teamCountInput');
-        const teamsModal = document.getElementById('teamsModal');
-        const teamsResult = document.getElementById('teamsResult');
-        const closeTeamsModal = document.getElementById('closeTeamsModal');
-        
-        // --- Gemini API Configuration ---
-        const apiKey = ""; // The API key will be automatically provided by the environment.
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+        const winnerDisplay = document.getElementById('winnerDisplay');
+        const winnerName = document.getElementById('winnerName');
+        const eliminateButton = document.getElementById('eliminateButton');
+        const keepButton = document.getElementById('keepButton');
 
         // --- Application State ---
         let appState = {};
@@ -235,57 +190,6 @@
                 classroom2: { name: "Classroom 2", participants: [...initialNames.classroom2], eliminated: [] }
             }
         };
-
-        // --- Gemini API Functions ---
-        async function callGemini(prompt, retries = 3, delay = 1000) {
-            const payload = { contents: [{ parts: [{ text: prompt }] }] };
-            for (let i = 0; i < retries; i++) {
-                try {
-                    const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-                    if (!response.ok) throw new Error(`API request failed with status ${response.status}`);
-                    const result = await response.json();
-                    const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
-                    if (text) return text;
-                    throw new Error("Invalid response structure from API.");
-                } catch (error) {
-                    console.error(`Attempt ${i + 1} failed:`, error);
-                    if (i < retries - 1) {
-                        await new Promise(res => setTimeout(res, delay));
-                        delay *= 2;
-                    } else return "Sorry, I couldn't generate a response right now.";
-                }
-            }
-        }
-
-        async function fetchEnglishFunFact() {
-            const prompt = `Tell me a fun, short, and interesting educational fact related to the English language or English literature. Keep it to one or two sentences.`;
-            winnerModalFact.innerHTML = '<div class="spinner mx-auto"></div>';
-            const fact = await callGemini(prompt);
-            winnerModalFact.innerHTML = fact;
-        }
-
-        async function fetchTeamGeneration() {
-            const teamCount = parseInt(teamCountInput.value, 10);
-            const errorEl = document.getElementById('teamGenError');
-            const participants = appState.classrooms[appState.activeClassroom].participants;
-            
-            if (isNaN(teamCount) || teamCount < 2) {
-                errorEl.textContent = "Please enter a number of 2 or more.";
-                setTimeout(() => errorEl.textContent = '', 3000);
-                return;
-            }
-            if (teamCount > participants.length) {
-                errorEl.textContent = "More teams than participants!";
-                setTimeout(() => errorEl.textContent = '', 3000);
-                return;
-            }
-            errorEl.textContent = '';
-            const prompt = `You are a helpful assistant for organizing groups. Take the following list of participants and divide them into ${teamCount} fair and balanced teams. Present the output as a simple, clean list with team headings (e.g., "Team 1", "Team 2", etc.). Participants: ${participants.join(', ')}.`;
-            teamsResult.innerHTML = '<div class="spinner mx-auto"></div>';
-            teamsModal.classList.remove('hidden');
-            const teams = await callGemini(prompt);
-            teamsResult.textContent = teams;
-        }
 
         // --- UI & State Functions ---
         function drawWheel() {
@@ -389,7 +293,7 @@
 
         function switchClassroom(classroomId) {
             appState.activeClassroom = classroomId;
-            winnerModal.classList.add('hidden');
+            winnerDisplay.classList.add('hidden');
             currentWinner = null;
             updateUI();
             saveData();
@@ -452,6 +356,7 @@
             if (isSpinning || participants.length === 0) return;
             isSpinning = true;
             spinButton.disabled = true;
+            winnerDisplay.classList.add('hidden');
             
             const spinDegrees = Math.random() * 360 + 360 * 5; 
             currentRotation += spinDegrees;
@@ -465,28 +370,27 @@
                 
                 currentWinner = participants[winnerIndex];
                 
-                winnerModalName.textContent = currentWinner;
-                winnerModal.classList.remove('hidden');
-                fetchEnglishFunFact();
+                winnerName.textContent = currentWinner;
+                winnerDisplay.classList.remove('hidden');
                 isSpinning = false;
             }, 5000); 
         }
         
         // --- Event Listeners ---
-        eliminateWinnerButton.addEventListener('click', () => {
+        eliminateButton.addEventListener('click', () => {
             if (!currentWinner) return;
             const { participants, eliminated } = appState.classrooms[appState.activeClassroom];
             eliminated.push(currentWinner);
             appState.classrooms[appState.activeClassroom].participants = participants.filter(p => p !== currentWinner);
             currentWinner = null;
-            winnerModal.classList.add('hidden');
+            winnerDisplay.classList.add('hidden');
             spinButton.disabled = false;
             saveData(); updateUI();
         });
         
-        spinAgainButton.addEventListener('click', () => {
+        keepButton.addEventListener('click', () => {
              currentWinner = null;
-             winnerModal.classList.add('hidden');
+             winnerDisplay.classList.add('hidden');
              spinButton.disabled = false;
         });
 
@@ -523,16 +427,13 @@
         tabClassroom1.addEventListener('dblclick', () => editClassroomName('classroom1'));
         tabClassroom2.addEventListener('dblclick', () => editClassroomName('classroom2'));
 
-        // Gemini AI Event Listeners
-        generateTeamsButton.addEventListener('click', fetchTeamGeneration);
-        closeTeamsModal.addEventListener('click', () => teamsModal.classList.add('hidden'));
-
         // Initial load
         window.onload = loadData;
 
     </script>
 </body>
 </html>
+
 
 
 
